@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: cafe-pos
+    runtime: node
+    plan: starter
+    buildCommand: npm install --prefix backend && npm install --prefix frontend && npm run build --prefix frontend
+    startCommand: npm start --prefix backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_PATH
+        value: /opt/render/project/src/data/pos.db
+      - key: ALLOWED_ORIGINS
+        sync: false
+    disk:
+      name: cafe-pos-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1

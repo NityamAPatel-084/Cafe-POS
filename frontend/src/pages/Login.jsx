@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { LogIn } from 'lucide-react';
+import { getApiUrl } from '../services/api.js';
 
 function Login({ onLogin }) {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
   const [isSignup, setIsSignup] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [signupRole, setSignupRole] = useState('cook');
   const [signupSuccess, setSignupSuccess] = useState(null);
   const [role, setRole] = useState('employee');
   const [username, setUsername] = useState('');
@@ -14,12 +13,6 @@ function Login({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
-  const [forgotUsernameOrEmail, setForgotUsernameOrEmail] = useState('');
-  const [forgotPassword, setForgotPassword] = useState('');
-  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
-  const [forgotLoading, setForgotLoading] = useState(false);
-  const [forgotMessage, setForgotMessage] = useState(null);
-  const [forgotError, setForgotError] = useState(null);
 
   const handleRoleChange = (selectedRole) => {
     setRole(selectedRole);
@@ -35,7 +28,7 @@ function Login({ onLogin }) {
 
     if (isSignup) {
       try {
-        const response = await fetch(`${apiBaseUrl}/api/auth/signup`, {
+        const response = await fetch(getApiUrl('/api/auth/signup'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -44,7 +37,6 @@ function Login({ onLogin }) {
             name,
             email,
             password,
-            role: signupRole,
           }),
         });
 
@@ -54,12 +46,13 @@ function Login({ onLogin }) {
           throw new Error(data.error || 'Registration failed');
         }
 
-        setSignupSuccess('Account created successfully! Please log in.');
-        // Set the email prefix as the default username for login
+        setSignupSuccess('Customer account created successfully! Please log in.');
         setUsername(email.split('@')[0]);
+        setRole('customer');
         setIsSignup(false);
         setName('');
         setEmail('');
+        setPassword('');
       } catch (err) {
         setError(err.message);
       } finally {
@@ -67,7 +60,7 @@ function Login({ onLogin }) {
       }
     } else {
       try {
-        const response = await fetch(`${apiBaseUrl}/api/auth/login`, {
+        const response = await fetch(getApiUrl('/api/auth/login'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -94,50 +87,6 @@ function Login({ onLogin }) {
     }
   };
 
-  const handleForgotPasswordSubmit = async (e) => {
-    e.preventDefault();
-    setForgotLoading(true);
-    setForgotError(null);
-    setForgotMessage(null);
-
-    if (forgotPassword !== forgotConfirmPassword) {
-      setForgotError('Passwords do not match');
-      setForgotLoading(false);
-      return;
-    }
-
-    try {
-      const response = await fetch(`${apiBaseUrl}/api/auth/forgot-password`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          usernameOrEmail: forgotUsernameOrEmail,
-          newPassword: forgotPassword,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Could not reset password');
-      }
-
-      setForgotMessage(data.message || 'Password updated successfully');
-      setUsername(normalizeUsername(forgotUsernameOrEmail));
-      setPassword('');
-      setForgotUsernameOrEmail('');
-      setForgotPassword('');
-      setForgotConfirmPassword('');
-      setShowForgotPassword(false);
-    } catch (err) {
-      setForgotError(err.message);
-    } finally {
-      setForgotLoading(false);
-    }
-  };
-
   return (
     <div className="bg-[#f8f9fa] text-[#191c1d] h-screen overflow-hidden">
       <main className="flex h-full w-full">
@@ -147,7 +96,7 @@ function Login({ onLogin }) {
           <img 
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" 
             alt="Warm Cafe Interior" 
-            src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=1000" 
+            src="/images/cafe_interior.jpg" 
           />
           <div className="relative z-20 flex flex-col justify-between h-full p-12 text-white">
             <div className="flex items-center space-x-3">
@@ -220,23 +169,10 @@ function Login({ onLogin }) {
                 </div>
               )}
 
-              {/* Role Selection (Signup only) */}
+              {/* Signup Role Notice */}
               {isSignup && (
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-gray-700 block">Sign Up Role</label>
-                  <div className="relative">
-                    <select 
-                      value={signupRole}
-                      onChange={(e) => setSignupRole(e.target.value)}
-                      className="w-full bg-[#f3f4f5] border border-[#E9ECEF] rounded-lg px-4 py-3 appearance-none text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#714B67]/20 focus:border-[#714B67] transition-all"
-                    >
-                      <option value="manager">Administrator (Manager)</option>
-                      <option value="cook">Kitchen Staff (Cook)</option>
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
-                      <span className="material-symbols-outlined">expand_more</span>
-                    </div>
-                  </div>
+                <div className="p-3 bg-purple-50 border border-purple-100 text-[#714B67] rounded-lg text-xs font-semibold">
+                  Public registration creates a Customer account. Staff accounts (Cashier, Cook, Manager) are created by the store manager.
                 </div>
               )}
 
@@ -253,6 +189,7 @@ function Login({ onLogin }) {
                       <option value="admin">Administrator (Manager)</option>
                       <option value="employee">Employee / Staff (Cashier)</option>
                       <option value="cook">Kitchen Staff (Cook)</option>
+                      <option value="customer">Customer (Self Service)</option>
                     </select>
                     <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
                       <span className="material-symbols-outlined">expand_more</span>
@@ -288,12 +225,7 @@ function Login({ onLogin }) {
                     <button
                       type="button"
                       className="text-sm font-semibold text-[#714B67] hover:underline"
-                      onClick={() => {
-                        setShowForgotPassword(true);
-                        setForgotError(null);
-                        setForgotMessage(null);
-                        setForgotUsernameOrEmail(username);
-                      }}
+                      onClick={() => setShowForgotPassword(true)}
                     >
                       Forgot Password?
                     </button>
@@ -344,7 +276,7 @@ function Login({ onLogin }) {
                   </>
                 ) : (
                   <>
-                    <span>{isSignup ? `Create ${signupRole === 'manager' ? 'Manager' : 'Customer'} Account` : 'Access Terminal'}</span>
+                    <span>{isSignup ? 'Create Customer Account' : 'Access Terminal'}</span>
                     <LogIn size={20} className="group-hover:translate-x-1 transition-transform" />
                   </>
                 )}
@@ -395,19 +327,15 @@ function Login({ onLogin }) {
             </div>
           </div>
 
-          {forgotMessage && !showForgotPassword && (
-            <div className="absolute top-6 left-0 right-0 mx-auto w-full max-w-md rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm">
-              {forgotMessage}
-            </div>
-          )}
-
           {showForgotPassword && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/40 px-4">
-              <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-                <div className="mb-4 flex items-start justify-between gap-4">
+              <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+                <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h3 className="text-2xl font-bold text-gray-900">Reset password</h3>
-                    <p className="mt-1 text-sm text-gray-600">Enter your username or email and choose a new password.</p>
+                    <h3 className="text-2xl font-bold text-gray-900">Password Reset</h3>
+                    <p className="mt-1 text-sm text-gray-600">
+                      For security, self-service password resets are disabled. Please ask a store manager to reset your password from the Admin Dashboard under Barista Staff.
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -418,75 +346,13 @@ function Login({ onLogin }) {
                   </button>
                 </div>
 
-                {forgotError && (
-                  <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-[#ba1a1a]">
-                    {forgotError}
-                  </div>
-                )}
-
-                <form className="space-y-4" onSubmit={handleForgotPasswordSubmit}>
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-gray-700 block" htmlFor="forgot-username">
-                      Username or Email
-                    </label>
-                    <input
-                      id="forgot-username"
-                      type="text"
-                      className="w-full rounded-lg border border-[#E9ECEF] bg-[#f3f4f5] px-4 py-3 text-gray-700 transition-all focus:border-[#714B67] focus:outline-none focus:ring-2 focus:ring-[#714B67]/20"
-                      value={forgotUsernameOrEmail}
-                      onChange={(e) => setForgotUsernameOrEmail(e.target.value)}
-                      placeholder="admin or admin@example.com"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-gray-700 block" htmlFor="forgot-password">
-                      New Password
-                    </label>
-                    <input
-                      id="forgot-password"
-                      type="password"
-                      className="w-full rounded-lg border border-[#E9ECEF] bg-[#f3f4f5] px-4 py-3 text-gray-700 transition-all focus:border-[#714B67] focus:outline-none focus:ring-2 focus:ring-[#714B67]/20"
-                      value={forgotPassword}
-                      onChange={(e) => setForgotPassword(e.target.value)}
-                      placeholder="At least 6 characters"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-gray-700 block" htmlFor="forgot-confirm-password">
-                      Confirm New Password
-                    </label>
-                    <input
-                      id="forgot-confirm-password"
-                      type="password"
-                      className="w-full rounded-lg border border-[#E9ECEF] bg-[#f3f4f5] px-4 py-3 text-gray-700 transition-all focus:border-[#714B67] focus:outline-none focus:ring-2 focus:ring-[#714B67]/20"
-                      value={forgotConfirmPassword}
-                      onChange={(e) => setForgotConfirmPassword(e.target.value)}
-                      placeholder="Repeat the new password"
-                      required
-                    />
-                  </div>
-
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      type="button"
-                      className="flex-1 rounded-xl border border-gray-200 px-4 py-3 font-semibold text-gray-700 hover:bg-gray-50"
-                      onClick={() => setShowForgotPassword(false)}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="flex-1 rounded-xl bg-[#714B67] px-4 py-3 font-semibold text-white hover:bg-[#57344f] disabled:opacity-60"
-                      disabled={forgotLoading}
-                    >
-                      {forgotLoading ? 'Updating...' : 'Reset Password'}
-                    </button>
-                  </div>
-                </form>
+                <button
+                  type="button"
+                  className="w-full rounded-xl bg-[#714B67] px-4 py-3 font-semibold text-white hover:bg-[#57344f]"
+                  onClick={() => setShowForgotPassword(false)}
+                >
+                  Got it
+                </button>
               </div>
             </div>
           )}

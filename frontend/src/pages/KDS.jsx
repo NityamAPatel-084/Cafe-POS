@@ -13,7 +13,7 @@ import {
   Filter 
 } from 'lucide-react';
 
-import { apiFetch } from '../services/api.js';
+import { apiFetch, getSocketUrl } from '../services/api.js';
 
 function KDS({ onLogout }) {
   const [orders, setOrders] = useState([]);
@@ -90,10 +90,10 @@ function KDS({ onLogout }) {
         token = JSON.parse(saved).token;
       } catch (e) {}
     }
-    const socket = io({ auth: { token } });
+    const socket = io(getSocketUrl(), { auth: { token } });
 
     socket.on('new_order', (newOrder) => {
-      if (['To Cook', 'Paid'].includes(newOrder.status)) {
+      if (['To Cook', 'Preparing', 'Completed', 'Paid'].includes(newOrder.status)) {
         fetchKDSOrders(true);
       }
     });

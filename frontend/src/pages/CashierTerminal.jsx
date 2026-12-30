@@ -29,7 +29,7 @@ import {
   BookOpen
 } from 'lucide-react';
 
-import { apiFetch } from '../services/api.js';
+import { apiFetch, getSocketUrl } from '../services/api.js';
 import TableLayout from '../components/pos/TableLayout.jsx';
 
 function CashierTerminal({ user, onLogout }) {
@@ -170,30 +170,40 @@ function CashierTerminal({ user, onLogout }) {
   // Load essential POS metadata
   const loadPOSData = async () => {
     try {
-      const prodRes = await apiFetch('/api/products');
-      const prodData = await prodRes.json();
-      setProducts(prodData);
-      setFilteredProducts(prodData);
+      const [prodRes, catRes, tableRes, custRes, promoRes, payRes] = await Promise.all([
+        apiFetch('/api/products'),
+        apiFetch('/api/categories'),
+        apiFetch('/api/tables'),
+        apiFetch('/api/customers'),
+        apiFetch('/api/promotions'),
+        apiFetch('/api/payment-methods')
+      ]);
 
-      const catRes = await apiFetch('/api/categories');
-      const catData = await catRes.json();
-      setCategories(catData);
-
-      const tableRes = await apiFetch('/api/tables');
-      const tableData = await tableRes.json();
-      setTables(tableData);
-
-      const custRes = await apiFetch('/api/customers');
-      const custData = await custRes.json();
-      setCustomers(custData);
-
-      const promoRes = await apiFetch('/api/promotions');
-      const promoData = await promoRes.json();
-      setPromotions(promoData.filter(p => p.active === 1));
-
-      const payRes = await apiFetch('/api/payment-methods');
-      const payData = await payRes.json();
-      setPaymentMethods(payData.filter(p => p.enabled === 1));
+      if (prodRes.ok) {
+        const prodData = await prodRes.json();
+        setProducts(Array.isArray(prodData) ? prodData : []);
+        setFilteredProducts(Array.isArray(prodData) ? prodData : []);
+      }
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        setCategories(Array.isArray(catData) ? catData : []);
+      }
+      if (tableRes.ok) {
+        const tableData = await tableRes.json();
+        setTables(Array.isArray(tableData) ? tableData : []);
+      }
+      if (custRes.ok) {
+        const custData = await custRes.json();
+        setCustomers(Array.isArray(custData) ? custData : []);
+      }
+      if (promoRes.ok) {
+        const promoData = await promoRes.json();
+        setPromotions(Array.isArray(promoData) ? promoData.filter(p => p.active === 1) : []);
+      }
+      if (payRes.ok) {
+        const payData = await payRes.json();
+        setPaymentMethods(Array.isArray(payData) ? payData.filter(p => p.enabled === 1) : []);
+      }
     } catch (err) {
       console.error('Error loading POS data:', err);
     }
@@ -204,7 +214,7 @@ function CashierTerminal({ user, onLogout }) {
     loadPOSData();
 
     // Setup Socket
-    const newSocket = io({ auth: { token: user?.token } });
+    const newSocket = io(getSocketUrl(), { auth: { token: user?.token } });
     setSocket(newSocket);
 
     newSocket.on('inventory_alert', (alert) => {
@@ -481,7 +491,8 @@ function CashierTerminal({ user, onLogout }) {
             tax: totals.tax,
             discount_amount: totals.totalDiscount,
             total: totals.total,
-            status: 'Draft'
+            note,
+            status: activeOrderStatus && activeOrderStatus !== 'Draft' ? activeOrderStatus : 'Draft'
           })
         });
         if (!orderRes.ok) throw new Error('Could not create draft order');
@@ -502,7 +513,8 @@ function CashierTerminal({ user, onLogout }) {
             tax: totals.tax,
             discount_amount: totals.totalDiscount,
             total: totals.total,
-            status: 'Draft'
+            note,
+            status: activeOrderStatus && activeOrderStatus !== 'Draft' ? activeOrderStatus : 'Draft'
           })
         });
         if (!updateRes.ok) throw new Error('Could not update draft order');
@@ -537,6 +549,7 @@ function CashierTerminal({ user, onLogout }) {
         tax: totals.tax,
         discount_amount: totals.totalDiscount,
         total: totals.total,
+        note,
         status: 'Draft'
       };
 
@@ -845,9 +858,10 @@ function CashierTerminal({ user, onLogout }) {
         tax: totals.tax,
         discount_amount: totals.totalDiscount,
         total: totals.total,
+        note,
         status: activeOrderStatus && activeOrderStatus !== 'Draft' ? activeOrderStatus : 'To Cook',
         payment_status: 'Paid',
-        payment_method: paymentMethod + (paymentMethod === 'Card' && cardRef ? ` (Ref: ${cardRef})` : ''),
+        payment_method: paymentMethod + (paymentMethod === 'Digital/Card' && cardRef ? ` (Ref: ${cardRef})` : ''),
         coupon_code: appliedCoupon ? appliedCoupon.code : null,
         redeemed_points: redeemLoyalty ? Math.floor(totals.loyaltyDiscount) : 0
       };
@@ -939,7 +953,7 @@ function CashierTerminal({ user, onLogout }) {
 
           <form onSubmit={handleOpenSession} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Opening Cash Balance ($)</label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Opening Cash Balance (₹)</label>
               <input 
                 type="number" 
                 step="0.01"
@@ -1217,7 +1231,7 @@ function CashierTerminal({ user, onLogout }) {
             <div className="px-4 py-3 border-t border-[#E9ECEF] bg-white space-y-2">
               {appliedCoupon ? (
                 <div className="flex items-center justify-between bg-green-50 border border-green-200 px-3 py-1.5 rounded-lg text-xs">
-                  <span className="font-bold text-green-700">Coupon: {appliedCoupon.code} (-{appliedCoupon.value}{appliedCoupon.discount_type === 'percent' ? '%' : '$'})</span>
+                  <span className="font-bold text-green-700">Coupon: {appliedCoupon.code} (-{appliedCoupon.value}{appliedCoupon.discount_type === 'percent' ? '%' : '₹'})</span>
                   <button onClick={removeCoupon} className="text-green-700 hover:text-red-600 font-bold">Remove</button>
                 </div>
               ) : (
@@ -1469,9 +1483,9 @@ function CashierTerminal({ user, onLogout }) {
                   </button>
 
                   <button 
-                    onClick={() => setPaymentMethod('Card')}
+                    onClick={() => setPaymentMethod('Digital/Card')}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl border-2 transition-all ${
-                      paymentMethod === 'Card' 
+                      paymentMethod === 'Digital/Card' 
                         ? 'border-[#714B67] bg-purple-50/30 text-[#714B67] font-black' 
                         : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
                     }`}
@@ -1536,7 +1550,7 @@ function CashierTerminal({ user, onLogout }) {
                         <span>#POS-{createdOrderDetails?.id || 'Ref'}</span>
                       </div>
                       <div className="space-y-1 text-gray-500 text-[11px]">
-                        {createdOrderDetails?.items?.map((item, idx) => (
+                        {(createdOrderDetails?.items || []).map((item, idx) => (
                           <div key={idx} className="flex justify-between">
                             <span>{item.quantity}x {item.name}</span>
                             <span>₹{(item.price * item.quantity).toFixed(2)}</span>
@@ -1627,7 +1641,7 @@ function CashierTerminal({ user, onLogout }) {
                       </div>
                     )}
 
-                    {paymentMethod === 'Card' && (
+                    {paymentMethod === 'Digital/Card' && (
                       <div className="text-center space-y-5 max-w-xs">
                         <div className="w-12 h-12 bg-blue-500/10 text-blue-600 rounded-full flex items-center justify-center mx-auto">
                           <CreditCard size={24} />

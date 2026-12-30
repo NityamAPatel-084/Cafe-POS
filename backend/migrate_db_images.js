@@ -1,7 +1,10 @@
 import sqlite3 from 'sqlite3';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-const dbPath = path.resolve('backend/pos.db');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const dbPath = path.resolve(__dirname, process.env.DB_PATH || 'pos.db');
 
 function getLocalImagePath(name) {
   const lowerName = name.toLowerCase();

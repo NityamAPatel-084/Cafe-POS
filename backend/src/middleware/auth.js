@@ -1,9 +1,5 @@
 import jwt from 'jsonwebtoken';
-import dotenv from 'dotenv';
-
-dotenv.config();
-
-const JWT_SECRET = process.env.JWT_SECRET || 'odoo_cafe_pos_super_secret_key';
+import { JWT_SECRET } from '../config.js';
 
 export const authenticateJWT = (req, res, next) => {
   const authHeader = req.headers.authorization;

@@ -15,6 +15,8 @@ import {
   ArrowRight
 } from 'lucide-react';
 
+import { getApiUrl } from '../services/api.js';
+
 function SelfService() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -39,14 +41,18 @@ function SelfService() {
   // Load products & categories
   const loadPOSData = async () => {
     try {
-      const res = await fetch('/api/products');
-      const data = await res.json();
-      setProducts(data);
-      setFilteredProducts(data);
+      const res = await fetch(getApiUrl('/api/products'));
+      if (res.ok) {
+        const data = await res.json();
+        setProducts(Array.isArray(data) ? data : []);
+        setFilteredProducts(Array.isArray(data) ? data : []);
+      }
 
-      const catRes = await fetch('/api/categories');
-      const catData = await catRes.json();
-      setCategories(catData);
+      const catRes = await fetch(getApiUrl('/api/categories'));
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        setCategories(Array.isArray(catData) ? catData : []);
+      }
     } catch (err) {
       console.error('Error fetching products:', err);
     }
@@ -143,13 +149,12 @@ function SelfService() {
       const tax = getTax();
       const total = getTotal();
 
-      const response = await fetch('/api/orders', {
+      const response = await fetch(getApiUrl('/api/orders'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          session_id: 1, 
           items: cart.map(item => ({
             name: item.name,
             price: item.price,
@@ -375,7 +380,7 @@ function SelfService() {
         <img 
           alt="Welcome to Odoo Cafe" 
           className="absolute inset-0 w-full h-full object-cover" 
-          src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=1000" 
+          src="/images/default_coffee_large.jpg" 
         />
         <div className="absolute top-4 right-4 z-20">
           <button 
@@ -446,7 +451,8 @@ function SelfService() {
                 <img 
                   alt={product.name} 
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-                  src={product.image || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500'} 
+                  src={product.image || '/images/default_coffee.jpg'} 
+                  onError={(e) => { e.target.onerror = null; e.target.src = '/images/default_coffee.jpg'; }}
                 />
                 <span className="absolute bottom-2 right-2 bg-white px-2.5 py-1 rounded-xl font-black text-sm text-[#714B67] shadow-sm">
                   ₹{product.price.toFixed(2)}
@@ -705,7 +711,7 @@ function SelfService() {
             <div className="bg-[#f8f9fa] border rounded-2xl p-4 w-full text-left text-xs font-semibold space-y-1.5">
               <div className="flex justify-between font-black text-gray-700 border-b pb-1">
                 <span>Receipt Summary</span>
-                <span>#POS-${createdOrderDetails?.id || 'Ref'}</span>
+                <span>#POS-{createdOrderDetails?.id || 'Ref'}</span>
               </div>
               <div className="space-y-1 text-gray-500 text-[11px] max-h-24 overflow-y-auto custom-scrollbar">
                 {createdOrderDetails?.items?.map((item, idx) => (

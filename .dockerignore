@@ -1,0 +1,17 @@
+node_modules
+backend/node_modules
+frontend/node_modules
+frontend/dist
+backend/pos.db
+backend/pos.db-*
+.git
+.gitignore
+.env
+.env.*
+*.mp4
+*.pdf
+Screenshots
+Thumbnail-*.png
+scratch
+implementation_plan.md
+walkthrough.md

@@ -31,7 +31,7 @@ import {
   Award
 } from 'lucide-react';
 
-import { apiFetch } from '../services/api.js';
+import { apiFetch, getSocketUrl } from '../services/api.js';
 
 function AdminDashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState('overview'); 
@@ -154,7 +154,7 @@ function AdminDashboard({ user, onLogout }) {
     fetchDashboardData();
     generateCustomReport('Today');
 
-    const socket = io({ auth: { token: user?.token } });
+    const socket = io(getSocketUrl(), { auth: { token: user?.token } });
     socket.on('new_order', () => fetchDashboardData());
     socket.on('order_updated', () => fetchDashboardData());
     socket.on('inventory_alert', () => fetchDashboardData());
@@ -479,6 +479,30 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
+  const resetEmployeePassword = async (emp) => {
+    const newPassword = prompt(`Enter a new password for ${emp.name} (min 6 characters):`);
+    if (!newPassword) return;
+    if (newPassword.length < 6) {
+      alert('Password must be at least 6 characters long.');
+      return;
+    }
+    try {
+      const res = await apiFetch(`/api/employees/${emp.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPassword })
+      });
+      if (res.ok) {
+        alert(`Password updated for ${emp.name}.`);
+      } else {
+        const errData = await res.json();
+        alert(`Failed to reset password: ${errData.error || 'Unknown error'}`);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const deleteEmployee = async (id) => {
     if (!confirm('Archive this barista account?')) return;
     try {
@@ -763,19 +787,14 @@ function AdminDashboard({ user, onLogout }) {
                         );
                       }
 
-                      // Colors mapping for categories
-                      const catColors = {
-                        'coffee': '#714B67',
-                        'tea': '#b399a2',
-                        'pastries': '#ddb7ab',
-                        'lunch': '#f5dad2',
-                        'snacks': '#c9a4b3',
-                        'beverages': '#e0c3fc'
-                      };
-
-                      const getCatColor = (catName) => {
-                        const cleanName = catName.toLowerCase().trim();
-                        return catColors[cleanName] || '#95a5a6';
+                      // Colors mapping using actual DB category color with sensible fallbacks
+                      const fallbackPalette = ['#714B67', '#2ec4b6', '#ff9f1c', '#017E84', '#e0aaff', '#90e0ef', '#95a5a6'];
+                      const getCatColor = (catName, idx = 0) => {
+                        const match = categories.find(
+                          (c) => c.name.toLowerCase().trim() === (catName || '').toLowerCase().trim()
+                        );
+                        if (match?.color) return match.color;
+                        return fallbackPalette[idx % fallbackPalette.length];
                       };
 
                       // Circumference for r=50 is ~314.16
@@ -808,7 +827,7 @@ function AdminDashboard({ user, onLogout }) {
                                     cy="80" 
                                     r={r} 
                                     fill="transparent" 
-                                    stroke={getCatColor(item.category)} 
+                                    stroke={getCatColor(item.category, idx)} 
                                     strokeWidth="20" 
                                     strokeDasharray={`${strokeSize} ${C - strokeSize}`}
                                     strokeDashoffset={strokeOffset}
@@ -829,7 +848,7 @@ function AdminDashboard({ user, onLogout }) {
                               return (
                                 <div key={idx} className="flex items-center justify-between py-1 border-b border-[#f1f3f5] last:border-0">
                                   <div className="flex items-center gap-2">
-                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: getCatColor(item.category) }}></span>
+                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: getCatColor(item.category, idx) }}></span>
                                     <span className="text-gray-700 capitalize">{item.category}</span>
                                   </div>
                                   <div className="text-right">
@@ -1255,12 +1274,20 @@ function AdminDashboard({ user, onLogout }) {
                         </div>
                         <p className="text-[11px] text-gray-400">Username: <span className="font-bold">{emp.username}</span></p>
                       </div>
-                      <button
-                        onClick={() => deleteEmployee(emp.id)}
-                        className="w-full py-2 bg-red-50 border border-red-200 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold transition-all"
-                      >
-                        Archive Account
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => resetEmployeePassword(emp)}
+                          className="flex-1 py-2 bg-purple-50 border border-purple-200 hover:bg-purple-100 text-[#714B67] rounded-xl text-xs font-bold transition-all"
+                        >
+                          Reset PW
+                        </button>
+                        <button
+                          onClick={() => deleteEmployee(emp.id)}
+                          className="flex-1 py-2 bg-red-50 border border-red-200 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold transition-all"
+                        >
+                          Archive
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1906,6 +1933,7 @@ function AdminDashboard({ user, onLogout }) {
                   className="w-full border rounded-xl px-3 py-2 font-semibold text-sm"
                 >
                   <option value="cashier">Cashier Staff</option>
+                  <option value="cook">Kitchen Staff (Cook)</option>
                   <option value="manager">Lead Store Manager</option>
                 </select>
               </div>

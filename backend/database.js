@@ -148,15 +148,16 @@ function initializeDatabase() {
         session_id INTEGER,
         table_id INTEGER,
         customer_id INTEGER,
-        items TEXT NOT NULL, -- JSON string
+        items TEXT NOT NULL, -- JSON string (legacy)
         subtotal REAL NOT NULL,
         tax REAL NOT NULL,
         discount_amount REAL DEFAULT 0.0,
         total REAL NOT NULL,
-        status TEXT NOT NULL, -- 'Draft', 'Paid', 'Cancelled'
+        status TEXT NOT NULL, -- 'Draft', 'To Cook', 'Preparing', 'Completed', 'Paid', 'Cancelled'
         payment_method TEXT,
         payment_status TEXT DEFAULT 'Pending',
         coupon_code TEXT,
+        note TEXT,
         created_at TEXT NOT NULL
       )
     `);
@@ -218,6 +219,11 @@ function initializeDatabase() {
     db.run("ALTER TABLE orders ADD COLUMN coupon_code TEXT", (err) => {
       if (err && !err.message.includes('duplicate column name')) {
         console.error('Migration error orders.coupon_code:', err.message);
+      }
+    });
+    db.run("ALTER TABLE orders ADD COLUMN note TEXT", (err) => {
+      if (err && !err.message.includes('duplicate column name')) {
+        console.error('Migration error orders.note:', err.message);
       }
     });
     db.run("ALTER TABLE customers ADD COLUMN loyalty_points INTEGER DEFAULT 0", (err) => {
@@ -317,6 +323,27 @@ function initializeDatabase() {
       ['Café Caramel Frappe', 130, 'Cold Coffees', '/images/cold_coffee.jpg', 'Cold coffee blended with sweet caramel sauce.'],
       ['Ice Cream Topping', 20, 'Cold Coffees', '/images/cold_coffee.jpg', 'Extra scoop of vanilla ice cream on top.']
     ];
+    // Seed Tables if empty
+    const seedTables = [
+      ['1', 4, 'Ground Floor'],
+      ['2', 4, 'Ground Floor'],
+      ['3', 2, 'Ground Floor'],
+      ['4', 6, 'First Floor'],
+      ['5', 4, 'First Floor'],
+      ['6', 4, 'Terrace']
+    ];
+    db.get("SELECT COUNT(*) as count FROM tables", [], (err, row) => {
+      if (row && row.count === 0) {
+        console.log("Seeding default floor tables...");
+        seedTables.forEach(([table_number, seats, floor]) => {
+          db.run(
+            `INSERT INTO tables (table_number, seats, floor, status) VALUES (?, ?, ?, 'Inactive')`,
+            [table_number, seats, floor]
+          );
+        });
+      }
+    });
+
     db.get("SELECT COUNT(*) as count FROM products", [], (err, row) => {
       if (row && row.count === 0) {
         console.log("Seeding products...");

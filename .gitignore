@@ -1,7 +1,15 @@
 node_modules/
 dist/
 backend/pos.db
+backend/pos.db-*
 .env
+.env.*
+!.env.example
 .DS_Store
 .vite/
-
+*.mp4
+*.pdf
+Screenshots/
+Thumbnail-*.png
+implementation_plan.md
+walkthrough.md
